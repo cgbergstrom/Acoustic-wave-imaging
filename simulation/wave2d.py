@@ -129,7 +129,8 @@ def _initial_field(field, shape):
 
 def run_simulation(v, dx, dt, nt, source=None, receivers=None,
                    phi0=None, phi_prev0=None, sponge_width=0,
-                   free_surface=False, snapshot_every=10, *, courant=0.45):
+                   free_surface=False, snapshot_every=10, *, courant=0.45,
+                   progress=None):
     """Advance nt steps from t=0, with samples at steps 0 through nt.
 
     Pass dt=None to compute dt from courant. source is a dict with ix, iy,
@@ -141,6 +142,7 @@ def run_simulation(v, dx, dt, nt, source=None, receivers=None,
     motion. If only phi0 is supplied, use a second-order zero-velocity start.
     Returns snapshots in (frame, y, x) order and seismogram in (time, receiver)
     order. Both include t=0; snapshots also always include the final step.
+    If supplied, progress(completed, total) is called at each saved frame.
     """
     if not isinstance(nt, (int, np.integer)) or nt < 0:
         raise ValueError("nt must be a nonnegative integer.")
@@ -184,6 +186,8 @@ def run_simulation(v, dx, dt, nt, source=None, receivers=None,
     snapshots[0] = current
     seismogram[0] = current[receiver_indices]
     next_snapshot = 1
+    if progress is not None:
+        progress(0, nt)
 
     for step in range(nt):
         center = current[interior]
@@ -211,6 +215,8 @@ def run_simulation(v, dx, dt, nt, source=None, receivers=None,
         if next_snapshot < snapshot_steps.size and step + 1 == snapshot_steps[next_snapshot]:
             snapshots[next_snapshot] = current
             next_snapshot += 1
+            if progress is not None:
+                progress(step + 1, nt)
 
     return {
         **info,

@@ -1,0 +1,4 @@
+Pyodide 0.27.7
+Runtime source: https://cdn.jsdelivr.net/pyodide/v0.27.7/full/
+NumPy is loaded from the package lock in this exact Pyodide release.
+NumPy 2.0.2 (WASM wheel specified by pyodide-lock.json).

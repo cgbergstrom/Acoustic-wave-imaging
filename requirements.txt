@@ -1,0 +1,5 @@
+# Local Python 3.12 environment
+numpy==2.3.5
+matplotlib==3.10.8
+jupyterlab==4.5.6
+pytest==9.2.0

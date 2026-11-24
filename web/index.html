@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subsurface Wave Lab</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <p class="course">GEOPHYSICAL COMPUTATION</p>
+      <h1>Subsurface Wave Lab</h1>
+      <p>See how a seismic pulse travels through dipping layers or around a buried salt body.</p>
+    </div>
+  </header>
+  <main class="wrap workspace">
+    <form id="controls" class="panel">
+      <h2>Simulation setup</h2>
+      <label for="scenario">Subsurface model</label>
+      <select id="scenario">
+        <option value="layered">Layered / dipping</option>
+        <option value="salt">Buried salt dome</option>
+      </select>
+
+      <fieldset id="layer-controls">
+        <legend>Layers</legend>
+        <label for="layers">Number of layers <output id="layers-value"></output></label>
+        <input id="layers" type="range" min="2" max="4" value="2">
+        <label for="dip">Interface dip <output id="dip-value"></output></label>
+        <input id="dip" type="range" min="-20" max="20" value="0">
+      </fieldset>
+      <fieldset>
+        <legend>Velocity</legend>
+        <div id="velocity-controls"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Grid and source</legend>
+        <label for="grid">Nodes per side <output id="grid-value"></output></label>
+        <input id="grid" type="range" min="101" max="251" step="10" value="201">
+        <label for="frequency">Peak frequency <output id="frequency-value"></output></label>
+        <input id="frequency" type="range" min="8" max="45" value="20">
+        <div class="pair">
+          <label for="source-x">Source x (m)
+            <input id="source-x" type="number" step="5" value="500" required>
+          </label>
+          <label for="source-y">Depth (m)
+            <input id="source-y" type="number" step="5" value="50" required>
+          </label>
+        </div>
+        <label for="top">Top boundary</label>
+        <select id="top">
+          <option value="free">Free surface</option>
+          <option value="sponge">Absorbing sponge</option>
+        </select>
+      </fieldset>
+
+      <dl class="diagnostics">
+        <div><dt>Courant number</dt><dd id="cfl"></dd></div>
+        <div><dt>Peak wavelength</dt><dd id="ppw"></dd></div>
+        <div><dt>Time step</dt><dd id="dt"></dd></div>
+      </dl>
+      <button id="simulate" type="submit">Simulate</button>
+      <progress id="progress" max="1" value="0" aria-label="Simulation progress"></progress>
+      <p id="status" role="status">Ready to run.</p>
+    </form>
+
+    <section class="results" aria-label="Simulation results">
+      <article class="panel plot-panel">
+        <div class="plot-heading">
+          <h2>Wavefield</h2>
+          <span id="frame-time">0.000 s</span>
+        </div>
+        <canvas id="wavefield" width="760" height="540" role="img"
+                aria-label="Wavefield versus distance and depth in meters"></canvas>
+        <label class="scrubber" for="frame">Snapshot time
+          <input id="frame" type="range" min="0" max="0" value="0" disabled>
+        </label>
+        <div class="field-key"><span>Negative</span><span class="color-scale"></span><span>Positive</span></div>
+        <p class="plot-note" id="wave-note">Run a simulation to see the wave propagate.</p>
+      </article>
+      <article class="panel plot-panel">
+        <h2>Synthetic seismogram</h2>
+        <canvas id="gather" width="760" height="455" role="img"
+                aria-label="Wiggle traces versus receiver position in meters and time in seconds"></canvas>
+        <p class="plot-note">Positive amplitudes are filled. All traces use the same gain.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
