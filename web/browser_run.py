@@ -12,14 +12,24 @@ def run_from_settings(settings, progress):
     span = (n - 1) * dx
     speeds = settings["speeds"]
 
-    if settings["scenario"] == "layered":
+    scenario = settings["scenario"]
+    dip = 0
+    salt = None
+    if scenario == "layered":
         interfaces = [span * (0.3 + 0.18 * i) for i in range(len(speeds) - 1)]
-        velocity = layered_model(n, n, dx, speeds, interfaces, settings["dip"])
-        salt = None
-    else:
+        dip = settings["dip"]
+        velocity = layered_model(n, n, dx, speeds, interfaces, dip)
+    elif scenario == "marine":
+        # Flat water–sediment and sediment–bedrock contacts.
+        interfaces = [0.32 * span, 0.58 * span]
+        velocity = layered_model(n, n, dx, speeds, interfaces)
+    elif scenario == "salt":
         interfaces = []
         salt = {"center": [0.56 * span, 0.55 * span], "radii": [0.19 * span, 0.23 * span]}
         velocity = salt_dome_model(n, n, dx, *speeds, salt["center"], salt["radii"])
+
+    else:
+        raise ValueError(f"Unknown subsurface model: {scenario}")
 
     sponge_width = settings["spongeWidth"]
     free_surface = settings["freeSurface"]
@@ -51,7 +61,7 @@ def run_from_settings(settings, progress):
             "frames": snapshots.shape[0], "colorLimit": float(max(color_limit, 1e-30)),
             "receiverDepth": receiver_y * dx, "sourceX": source["ix"] * dx,
             "sourceDepth": source["iy"] * dx, "interfaces": interfaces,
-            "dip": settings["dip"], "salt": salt, "speeds": speeds,
+            "dip": dip, "salt": salt, "speeds": speeds, "scenario": scenario,
             "frequency": source["f_peak"], "freeSurface": free_surface,
         },
     }

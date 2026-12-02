@@ -12,7 +12,7 @@
     <div class="wrap">
       <p class="course">GEOPHYSICAL COMPUTATION</p>
       <h1>Subsurface Wave Lab</h1>
-      <p>See how a seismic pulse travels through dipping layers or around a buried salt body.</p>
+      <p>See how a seismic pulse travels through dipping layers, around a buried salt body, or beneath the seafloor.</p>
     </div>
   </header>
   <main class="wrap workspace">
@@ -22,6 +22,7 @@
       <select id="scenario">
         <option value="layered">Layered / dipping</option>
         <option value="salt">Buried salt dome</option>
+        <option value="marine">Marine layers</option>
       </select>
 
       <fieldset id="layer-controls">
@@ -49,6 +50,7 @@
             <input id="source-y" type="number" step="5" value="50" required>
           </label>
         </div>
+        <p class="plot-note">Click the wavefield to place the source, or enter its coordinates here.</p>
         <label for="top">Top boundary</label>
         <select id="top">
           <option value="free">Free surface</option>

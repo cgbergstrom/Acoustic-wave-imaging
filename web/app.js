@@ -1,4 +1,4 @@
-import { drawWavefield, drawGather } from "./plots.js";
+import { drawWavefield, drawGather, wavefieldPoint } from "./plots.js";
 
 const $ = id => document.getElementById(id);
 const DX = 5;
@@ -8,6 +8,10 @@ const DEFAULT_SALT_SPEEDS = [1800, 4500];
 const modelSpeeds = {
   layered: [...DEFAULT_LAYER_SPEEDS],
   salt: [...DEFAULT_SALT_SPEEDS],
+  marine: [1500, 2100, 2900],
+};
+const modelNames = {
+  layered: "Layered model", salt: "Salt dome", marine: "Marine layers",
 };
 let worker;
 let result;
@@ -19,7 +23,7 @@ function renderVelocityControls() {
   $("layer-controls").hidden = !layered;
   const labels = layered
     ? modelSpeeds.layered.slice(0, Number($("layers").value)).map((_, i) => `Layer ${i + 1}`)
-    : ["Background", "Salt"];
+    : scenario === "salt" ? ["Background", "Salt"] : ["Water", "Sediment", "Bedrock"];
   $("velocity-controls").replaceChildren(...labels.map((name, i) => {
     const container = document.createElement("div");
     const label = document.createElement("label");
@@ -38,7 +42,6 @@ function renderVelocityControls() {
     input.addEventListener("input", () => {
       modelSpeeds[scenario][i] = Number(input.value);
       value.textContent = `${input.value} m/s`;
-      updateControls();
     });
     container.append(label, input);
     return container;
@@ -50,7 +53,7 @@ function readSettings() {
   const layerCount = Number($("layers").value);
   return {
     scenario,
-    speeds: modelSpeeds[scenario].slice(0, scenario === "layered" ? layerCount : 2),
+    speeds: scenario === "layered" ? modelSpeeds.layered.slice(0, layerCount) : modelSpeeds[scenario],
     n: Number($("grid").value),
     dip: Number($("dip").value),
     frequency: Number($("frequency").value),
@@ -95,9 +98,15 @@ function updateControls() {
   return { settings, stable };
 }
 
+function setRunning(value) {
+  running = value;
+  for (const input of $("controls").querySelectorAll("input, select, button")) {
+    input.disabled = value;
+  }
+}
+
 function finish(message) {
-  running = false;
-  $("simulate").disabled = false;
+  setRunning(false);
   $("status").textContent = message;
 }
 
@@ -119,11 +128,11 @@ function handleWorkerMessage({ data }) {
     $("progress").value = 1;
     $("frame").disabled = false;
     $("frame").max = result.snapshotTimes.length - 1;
-    $("frame").value = Math.round((result.snapshotTimes.length - 1) * 0.48);
+    $("frame").value = 0;
     showFrame();
     drawGather($("gather"), result);
-    const { n, frequency, receiverDepth, salt } = result.info;
-    const name = salt ? "Salt dome" : "Layered model";
+    const { n, frequency, receiverDepth, scenario } = result.info;
+    const name = modelNames[scenario];
     $("wave-note").textContent = `${name} · ${frequency} Hz · Receivers at ${receiverDepth} m depth · Field in arbitrary units`;
     finish(`Finished · ${n} × ${n} nodes · ${result.snapshotTimes.length} snapshots`);
   } else if (data.type === "error") {
@@ -132,25 +141,65 @@ function handleWorkerMessage({ data }) {
   }
 }
 
-$("scenario").addEventListener("change", renderVelocityControls);
+function showSetup() {
+  const { settings } = updateControls();
+  const span = (settings.n - 1) * DX;
+  const sourceValid = $("source-x").validity.valid && $("source-y").validity.valid;
+  const source = sourceValid ? { x: settings.sx * DX, y: settings.sy * DX } : null;
+  result = null;
+  $("frame").disabled = true;
+  $("frame").max = 0;
+  $("frame").value = 0;
+  $("frame-time").textContent = "0.000 s";
+  $("progress").value = 0;
+  $("status").textContent = "Ready to run.";
+  $("wave-note").textContent = "Click inside the model to place the source, then click Simulate.";
+  drawWavefield($("wavefield"), null, 0, { span, source });
+  drawGather($("gather"), null);
+}
+
+$("scenario").addEventListener("input", renderVelocityControls);
 $("layers").addEventListener("input", renderVelocityControls);
-$("controls").addEventListener("input", updateControls);
-$("controls").addEventListener("change", () => {
-  const focused = document.activeElement;
-  for (const id of ["source-x", "source-y"]) {
-    const input = $(id);
-    if (focused === input || !Number.isFinite(input.valueAsNumber)) continue;
-    input.value = Math.min(Number(input.max), Math.max(Number(input.min), input.valueAsNumber));
+$("controls").addEventListener("input", event => {
+  if (event.target === $("grid") || event.target === $("top")) {
+    updateControls();
+    for (const id of ["source-x", "source-y"]) {
+      const field = $(id);
+      if (Number.isFinite(field.valueAsNumber)) {
+        field.value = Math.min(Number(field.max), Math.max(Number(field.min), field.valueAsNumber));
+      }
+    }
   }
+  showSetup();
 });
+
+$("wavefield").addEventListener("click", event => {
+  if (running) return;
+  const span = (Number($("grid").value) - 1) * DX;
+  const point = wavefieldPoint($("wavefield"), event, span);
+  if (!point) return;
+  const x = Math.round(point.x / DX) * DX;
+  const y = Math.round(point.y / DX) * DX;
+  const sourceX = $("source-x");
+  const sourceY = $("source-y");
+  if (x < Number(sourceX.min) || x > Number(sourceX.max) ||
+      y < Number(sourceY.min) || y > Number(sourceY.max)) {
+    $("status").textContent = "Choose a point away from the outer boundary and sponge.";
+    return;
+  }
+  sourceX.value = x;
+  sourceY.value = y;
+  showSetup();
+  $("status").textContent = `Source set to x = ${x} m, depth = ${y} m.`;
+});
+
 $("frame").addEventListener("input", showFrame);
 
 $("controls").addEventListener("submit", event => {
   event.preventDefault();
   const { settings, stable } = updateControls();
   if (running || !stable || !$("controls").reportValidity()) return;
-  running = true;
-  $("simulate").disabled = true;
+  setRunning(true);
   $("status").textContent = "Starting simulation…";
   $("progress").value = 0;
 
@@ -168,6 +217,4 @@ $("controls").addEventListener("submit", event => {
 });
 
 renderVelocityControls();
-updateControls();
-drawWavefield($("wavefield"), null);
-drawGather($("gather"), null);
+showSetup();

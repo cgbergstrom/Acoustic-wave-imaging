@@ -47,3 +47,5 @@ canvas { display: block; width: 100%; background: #f6fafb; border: 1px solid var
 .field-key { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .875rem; margin-top: .5rem; }
 .color-scale { width: 7rem; height: .55rem; border-radius: .25rem; background: linear-gradient(to right, #21619f, #f5f8fa, #b52e3b); }
 @media (max-width: 760px) { .workspace { grid-template-columns: 1fr; } }
+
+#wavefield { cursor: crosshair; }

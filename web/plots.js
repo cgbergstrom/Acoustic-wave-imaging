@@ -1,9 +1,25 @@
+const PLOT_LEFT = 76;
+const PLOT_TOP = 23;
+const PLOT_VERTICAL_MARGIN = 76;
+
+// Convert a pointer to model coordinates using the same bounds as the plot.
+export function wavefieldPoint(canvas, event, span) {
+  const rect = canvas.getBoundingClientRect();
+  const size = canvas.height - PLOT_VERTICAL_MARGIN;
+  const px = (event.clientX - rect.left - canvas.clientLeft) * canvas.width / canvas.clientWidth;
+  const py = (event.clientY - rect.top - canvas.clientTop) * canvas.height / canvas.clientHeight;
+  const x = (px - PLOT_LEFT) / size;
+  const y = (py - PLOT_TOP) / size;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+  return { x: x * span, y: y * span };
+}
+
 // Canvas helper coordinates have depth and time increasing downward.
 function beginPlot(canvas, xMax, yMax, xLabel, yLabel, square = false) {
   const ctx = canvas.getContext("2d");
-  const left = 76;
-  const top = 23;
-  const height = canvas.height - 76;
+  const left = PLOT_LEFT;
+  const top = PLOT_TOP;
+  const height = canvas.height - PLOT_VERTICAL_MARGIN;
   const width = square ? height : canvas.width - left - 25;
   const x = value => left + value / xMax * width;
   const y = value => top + value / yMax * height;
@@ -70,7 +86,7 @@ function rasterize(values, offset, n, limit) {
 
 function drawModel(plot, info, receiverX) {
   const { ctx, x, y, width, height } = plot;
-  const { span, dip, interfaces, salt, sourceX, sourceDepth, receiverDepth } = info;
+  const { span, dip, interfaces, salt, receiverDepth } = info;
   ctx.strokeStyle = "#365363";
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 5]);
@@ -92,15 +108,20 @@ function drawModel(plot, info, receiverX) {
   for (const distance of receiverX) {
     ctx.fillRect(x(distance) - 1.5, y(receiverDepth) - 1.5, 3, 3);
   }
+}
+
+function drawSource({ ctx, x, y }, source) {
+  ctx.strokeStyle = "#365363";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(x(sourceX), y(sourceDepth), 4, 0, 2 * Math.PI);
+  ctx.arc(x(source.x), y(source.y), 4, 0, 2 * Math.PI);
   ctx.fillStyle = "#d88f21";
   ctx.fill();
   ctx.stroke();
 }
 
-export function drawWavefield(canvas, result, frame = 0) {
-  const span = result?.info.span ?? 1000;
+export function drawWavefield(canvas, result, frame = 0, setup = null) {
+  const span = result?.info.span ?? setup.span;
   const plot = beginPlot(canvas, span, span, "Distance (m)", "Depth (m)", true);
   const { ctx, left, top, width, height } = plot;
   clipPlot(plot);
@@ -113,8 +134,9 @@ export function drawWavefield(canvas, result, frame = 0) {
     ctx.drawImage(bitmap, left - nodeSize / 2, top - nodeSize / 2,
       width + nodeSize, height + nodeSize);
     drawModel(plot, result.info, result.receiverX);
-  } else {
-    ctx.fillText("Run a simulation to display the wavefield", left + width / 2, top + height / 2);
+    drawSource(plot, { x: result.info.sourceX, y: result.info.sourceDepth });
+  } else if (setup.source) {
+    drawSource(plot, setup.source);
   }
   endPlot(plot);
   if (result) {
@@ -122,9 +144,14 @@ export function drawWavefield(canvas, result, frame = 0) {
     const legend = left + width + 16;
     ctx.fillText("●  Source", legend, top + 20);
     ctx.fillText("▪  Receivers", legend, top + 45);
-    ctx.fillText(result.info.salt ? "– –  Salt boundary" : "– –  Layer interface", legend, top + 70);
-    result.info.speeds.forEach((speed, i) => {
-      const name = result.info.salt ? ["Background", "Salt"][i] : `Layer ${i + 1}`;
+    const { scenario, speeds } = result.info;
+    const boundaries = {
+      layered: "Layer interface", salt: "Salt boundary", marine: "Seafloor / bedrock",
+    };
+    const materialNames = { salt: ["Background", "Salt"], marine: ["Water", "Sediment", "Bedrock"] };
+    ctx.fillText(`– –  ${boundaries[scenario]}`, legend, top + 70);
+    speeds.forEach((speed, i) => {
+      const name = materialNames[scenario]?.[i] ?? `Layer ${i + 1}`;
       ctx.fillText(`${name}: ${speed} m/s`, legend, top + 110 + i * 23);
     });
   }
